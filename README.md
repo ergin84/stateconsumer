@@ -83,19 +83,6 @@ OUTPUT_MODE=stdout
 ```
 States printed to console
 
-### Webhook (POST to HTTP)
-```bash
-OUTPUT_MODE=webhook
-OUTPUT_WEBHOOK_URL=http://localhost:8080/api/states
-```
-
-### Kafka (Publish to Topic)
-```bash
-OUTPUT_MODE=kafka
-OUTPUT_KAFKA_BROKERS=localhost:9092
-OUTPUT_KAFKA_TOPIC=city_states
-```
-
 ## 🔍 What You'll See
 
 ```
@@ -139,7 +126,7 @@ Edit `.env` file:
 LOG_LEVEL=INFO          # DEBUG, INFO, WARNING, ERROR
 
 # Output
-OUTPUT_MODE=file        # file, stdout, webhook, kafka
+OUTPUT_MODE=file        # file, stdout
 OUTPUT_FILE_PATH=./downloaded_states
 ```
 
