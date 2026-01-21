@@ -56,6 +56,16 @@ def process_state(state: Dict[str, Any]):
         if timestamp:
             info_parts.append(f"timestamp={timestamp}")
         
+        # Log tag object if present
+        if 'tag' in state:
+            tag = state['tag']
+            if isinstance(tag, dict):
+                tag_str = json.dumps(tag)
+            else:
+                tag_str = str(tag)
+            info_parts.append(f"tag={tag_str}")
+            logger.info("Tag object: %s", json.dumps(tag, indent=2) if isinstance(tag, dict) else tag)
+        
         # Count entities
         if 'position_registry' in state:
             device_count = len(state['position_registry'])
@@ -77,96 +87,24 @@ def process_state(state: Dict[str, Any]):
 
 
 def output_state(state: Dict[str, Any]):
-    """Send state to configured output"""
-    mode = config.OUTPUT_MODE.lower()
-    
-    if mode == "stdout":
-        output_stdout(state)
-    elif mode == "webhook":
-        output_webhook(state)
-    elif mode == "kafka":
-        output_kafka(state)
-    elif mode == "file":
-        output_file(state)
-    else:
-        logger.warning(f"Unknown output mode: {mode}, using stdout")
-        output_stdout(state)
-
-
-def output_stdout(state: Dict[str, Any]):
-    """Print state to stdout"""
-    logger.info("Output: stdout")
-    print(json.dumps(state, indent=2))
-
-
-def output_webhook(state: Dict[str, Any]):
-    """Send state to webhook"""
-    if not config.OUTPUT_WEBHOOK_URL:
-        logger.error("Webhook URL not configured")
-        return
-    
-    try:
-        import requests
-        
-        logger.info("Output: webhook -> %s", config.OUTPUT_WEBHOOK_URL)
-        
-        response = requests.post(
-            config.OUTPUT_WEBHOOK_URL,
-            json=state,
-            timeout=config.OUTPUT_WEBHOOK_TIMEOUT,
-            headers={'Content-Type': 'application/json'}
-        )
-        response.raise_for_status()
-        
-        logger.info("Webhook delivered (status: %d)", response.status_code)
-        
-    except Exception as e:
-        logger.error("Failed to send webhook: %s", e)
-
-
-def output_kafka(state: Dict[str, Any]):
-    """Send state to Kafka"""
-    if not config.OUTPUT_KAFKA_BROKERS:
-        logger.error("Kafka brokers not configured")
-        return
-    
-    try:
-        from confluent_kafka import Producer
-        
-        logger.info("Output: kafka -> %s", config.OUTPUT_KAFKA_TOPIC)
-        
-        producer = Producer({
-            'bootstrap.servers': config.OUTPUT_KAFKA_BROKERS,
-            'client.id': config.SERVICE_NAME
-        })
-        
-        # Send to Kafka
-        producer.produce(
-            config.OUTPUT_KAFKA_TOPIC,
-            key=state.get('timestamp', 'unknown').encode('utf-8'),
-            value=json.dumps(state).encode('utf-8')
-        )
-        producer.flush()
-        
-        logger.info("Published to Kafka successfully")
-        
-    except Exception as e:
-        logger.error("Failed to send to Kafka: %s", e)
+    """Log state to console and save to file"""
+    # Save to file (console output removed - too verbose)
+    output_file(state)
 
 
 def output_file(state: Dict[str, Any]):
-    """Save state to file"""
+    """Save state to downloaded_states directory"""
     try:
-        import os
         from datetime import datetime
         
-        # Create output directory
-        os.makedirs(config.OUTPUT_FILE_PATH, exist_ok=True)
+        # Use downloaded_states directory in project root
+        output_dir = os.path.join(os.path.dirname(__file__), 'downloaded_states')
+        os.makedirs(output_dir, exist_ok=True)
         
         # Generate filename
         timestamp = state.get('timestamp', datetime.now().isoformat())
         filename = f"state_{timestamp.replace(':', '-')}.json"
-        filepath = os.path.join(config.OUTPUT_FILE_PATH, filename)
+        filepath = os.path.join(output_dir, filename)
         
         # Write file
         with open(filepath, 'w') as f:
@@ -199,7 +137,6 @@ def main():
     logger.info("=" * 80)
     logger.info("StateConsumer Service v%s", config.SERVICE_VERSION)
     logger.info("=" * 80)
-    logger.info("Output mode: %s", config.OUTPUT_MODE)
     
     # Validate configuration
     if not config.NUVLA_KEY or not config.NUVLA_SECRET:
@@ -261,14 +198,17 @@ def main():
     
     # Keep service running
     try:
+        last_stats_time = 0
         while service_state['running']:
             time.sleep(10)
             
-            # Print statistics every 60 seconds
-            if service_state['states_processed'] > 0 and int(time.time()) % 60 == 0:
+            # Print statistics every 60 seconds (only once per minute)
+            current_time = int(time.time())
+            if service_state['states_processed'] > 0 and current_time - last_stats_time >= 60:
                 logger.info(f"📊 Stats: {consumer.notifications_received} notifications, "
                           f"{consumer.states_downloaded} states, "
                           f"{service_state['states_processed']} processed")
+                last_stats_time = current_time
     
     except KeyboardInterrupt:
         logger.info("")

@@ -1,0 +1,59 @@
+HOW TO USE StateConsumer IN YOUR PROJECT
+==========================================
+
+You don't need to copy main.py - just import StateConsumer from src/
+
+STEP 1: Copy the src directory to your project
+   cp -r stateconsumer/src /path/to/your/project/
+
+STEP 2: Import and use it
+   
+   import sys
+   import os
+   sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
+   
+   from src.state_consumer import StateConsumer
+
+STEP 3: Create your callback function
+   
+   def my_handler(state):
+       # This function is called automatically when a new state arrives
+       print(f"Got state: {state.get('timestamp')}")
+       # Do your processing here: save to DB, send to API, etc.
+
+STEP 4: Initialize and start
+   
+   consumer = StateConsumer(
+       nuvla_endpoint="https://nuvla.io",
+       nuvla_key="your-key",
+       nuvla_secret="your-secret",
+       mqtt_broker="91.134.104.104",
+       mqtt_port=1883,
+       mqtt_topic="test/topic",
+       s3_endpoint="http://79.137.10.118:8002",
+       s3_bucket="data-catalogue",
+       s3_access_key="your-access-key",
+       s3_secret_key="your-secret-key"
+   )
+   
+   consumer.connect_nuvla()
+   consumer.connect_s3()
+   consumer.start(my_handler)
+   
+   # Keep your program running - states arrive automatically
+   import time
+   while True:
+       time.sleep(1)
+
+That's it! The consumer runs in a background thread and calls your callback 
+function whenever a new state is downloaded from SkyStore.
+
+See example_usage.py for a complete working example.
+See INTEGRATION_GUIDE.md for detailed documentation.
+
+
+
+
+
+
+

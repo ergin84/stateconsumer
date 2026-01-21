@@ -250,6 +250,20 @@ class StateConsumer:
                         self.download_failures += 1
                         continue
                     
+                    # Extract metadata from notification and add to state
+                    # Tags are typically in data-record or data-object
+                    data_record = notification_data.get("data-record", {})
+                    data_object = notification_data.get("data-object", {})
+                    
+                    # Add tags if present (check both data-record and data-object, and both "tag" and "tags" fields)
+                    tags = (data_record.get("tags") or data_record.get("tag") or 
+                            data_object.get("tags") or data_object.get("tag"))
+                    if tags:
+                        state["tag"] = tags
+                        logger.info("Tags extracted: %s", tags)
+                    else:
+                        logger.debug("No tags found in notification (checked data-record and data-object)")
+                    
                     # Execute callback with state
                     try:
                         # Check if callback is async
